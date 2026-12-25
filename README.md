@@ -14,6 +14,10 @@ You can run this host app, and the two guest apps in code spaces.
 * Note the URL of each of these apps
 * In the .flaskenv file, set PUBLIC_RUNNER_GUEST_URL and PUBLIC_WASM_GUEST_URL
 
+## Editor tests
+
+`browser_tests/run.sh` checks in Firefox and Chromium that the editor doesn't lose code when saves are slow or fail. It needs only Docker, and uses a throwaway database.
+
 ## Editor Changes/Status
 
 Improvements were made by the Fall 2023 SWEN-200 class at UIndy. 
