@@ -1,0 +1,37 @@
+# The site with a throwaway, in-memory Datastore emulator. Nothing here can reach
+# the real database: the project id is a dummy and the emulator is always set.
+name: flaskhost-browser-tests
+
+services:
+  datastore:
+    image: gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators
+    command: gcloud beta emulators datastore start --host-port=0.0.0.0:8081 --project glowscript-dev --no-store-on-disk
+
+  web:
+    build: ..
+    depends_on: [datastore]
+    volumes:
+      # IDE_JS=/path/to/another/ide.js runs the tests against that version
+      - ${IDE_JS:-../src/ide.js}:/app/src/ide.js:ro
+    environment:
+      PORT: "8080"
+      DATASTORE_EMULATOR_HOST: datastore:8081
+      DATASTORE_PROJECT_ID: glowscript-dev
+      GOOGLE_CLOUD_PROJECT: glowscript-dev
+      GLOWSCRIPT_RUNNING_LOCALLY: "true"
+      # Programs are opened but never really run, so no runner is needed
+      PUBLIC_RUNNER_GUEST_URL: http://localhost:9/none
+      PUBLIC_WASM_GUEST_URL: http://localhost:9/none
+      PUBLIC_DOCS_HOME: http://localhost:9/
+
+  tests:
+    image: mcr.microsoft.com/playwright/python:v1.55.0-noble
+    depends_on: [web]
+    ipc: host
+    volumes:
+      - .:/browser_tests:ro
+    working_dir: /browser_tests
+    environment:
+      EDITOR_URL: http://web:8080
+      PYTHONDONTWRITEBYTECODE: "1"
+    entrypoint: ["sh", "-c", "pip install -q --break-system-packages --root-user-action=ignore playwright==1.55.0 pytest==7.4.0 pytest-xdist==3.6.1 && exec pytest -p no:cacheprovider -n 4 \"$$@\"", "pytest"]
