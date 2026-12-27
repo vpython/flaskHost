@@ -6,12 +6,9 @@ from google.cloud import secretmanager
 
 from flask import Flask, url_for, session, request, make_response, redirect
 from flask import render_template, redirect
-from authlib.integrations.flask_client import OAuth
-from authlib.common.security import generate_token
-import json
-import base64
+from authlib.integrations.flask_client import OAuth, OAuthError
+from requests.exceptions import RequestException
 import os
-from urllib.parse import urlparse, urlunparse
 
 from . import app
 from . import routes
@@ -74,54 +71,25 @@ def get_user_info():
 
 @app.route('/google/login')
 def login():
-    """
-    This is a bit too tricky, but I couldn't find another way. Google only allows specific 
-    redirect URLs to use OAuth2. We want to be able to test with alternative version specific servers
-    (e.g., 20201227t175543-dot-py38-glowscript.uc.r.appspot.com). The solution here is to embed
-    the real hostname in the state parameter and have the 'approved' server redirect back 
-    to the host we're actually testing.
-    """
     redirect_uri = get_redirect_uri()
     if routes.is_running_locally():
         session['user'] = {'email':'local@user'}
         return redirect('/')
 
-    stateDict = {'dstHost': routes.get_auth_host_name(),
-                 'salt': generate_token()}
-    state = base64.b64encode(json.dumps(stateDict).encode()).decode()
     oauth = authNamespace.get('oauth') or fillAuthNamespace()
-    return oauth.google.authorize_redirect(redirect_uri, state=state)
+    return oauth.google.authorize_redirect(redirect_uri)
 
 
 @app.route('/google/auth')
 def auth():
-    auth_host = routes.get_auth_host_name()
-    stateEncoded = request.args.get('state')
-
-    if stateEncoded:
-        stateDict = json.loads(base64.b64decode(
-            stateEncoded.encode()).decode())
-        app.logger.info("got state:" + str(stateDict))
-        dstHost = stateDict.get('dstHost')
-        if dstHost != auth_host:                  # check to see if we are the final server
-            # we must be the Google Listed server, redirect
-            oldURL = urlparse(request.url)
-            if dstHost.startswith('localhost'):
-                scheme = 'http'                   # no ssl for localhost
-            else:
-                scheme = oldURL[0]
-            # build the final URL
-            newURL = urlunparse((scheme, dstHost) + oldURL[2:])
-            return redirect(newURL)
-    else:
-        app.logger.info("Yikes! No state found. This shouldn't happen.")
-
-    #
-    # If we get to here it means we're the final server. Go ahead and process.
-    #
-
     oauth = authNamespace.get('oauth') or fillAuthNamespace()
-    token = oauth.google.authorize_access_token()
+    try:
+        token = oauth.google.authorize_access_token()
+    except (OAuthError, RequestException) as err:
+        # A reloaded page, a refused cookie, or no answer from Google. This sign-in
+        # can't be finished, so send them home to start again.
+        app.logger.warning("Sign-in failed: %s", type(err).__name__)
+        return redirect('/')
     user = token['userinfo']
 
     session['user'] = user
