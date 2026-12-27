@@ -193,6 +193,11 @@ def root():
                                  build_stamp=build_stamp)
 
 
+@app.route('/privacy')
+def privacy():
+    return flask.render_template('privacy.html')
+
+
 @app.route('/plotusers')
 def plotusers():
     raw = db.get_setting('user_count_history')
