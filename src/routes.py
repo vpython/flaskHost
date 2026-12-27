@@ -276,8 +276,7 @@ def authorize_user(username):
         logged_in_email = auth.get_user_info().get('email')
         db_user = db.get_user_byusername(username)
         if not db_user or db_user.email != logged_in_email or flask.request.headers.get('X-CSRF-Token') != db_user.secret:
-            print("user not authorized username:%s logged_in_email: %s db_user.email %s" % (
-                str(username), str(logged_in_email), str(db_user.email)))
+            print("user not authorized username:%s" % username)
             return False
         return True
     else:
@@ -514,6 +513,9 @@ def ApiUserFolder(username, foldername):
 
     elif flask.request.method == 'DELETE':
 
+        if not authorize_user(user):
+            return flask.make_response("Unauthorized", 401)
+
         db_folder = db.folder(user, folder)
         if not db_folder:
             return flask.make_response("Not found", 403)
@@ -549,9 +551,9 @@ def ApiUserFolderPrograms(username, foldername):
         pub = db_folder.isPublic is None or db_folder.isPublic or email == db_user.email
     except:
         pub = True
-    if not pub and not override(db_user.email):
-        return {"user": user, "folder": folder,
-                "error": str('The folder "'+user+'/'+folder+'" is a private folder\nto which you do not have access.')}
+    if not pub and not override(email):
+        return {"user": username, "folder": folder,
+                "error": str('The folder "'+username+'/'+folder+'" is a private folder\nto which you do not have access.')}
     else:
         programs = [
             {"name": db.get_id(p),
@@ -741,6 +743,10 @@ def ApiUserProgramCopy(username, foldername, programname, optionname, oldfoldern
         return flask.make_response(errorMsg, code)
 
     user, folder, program, option, oldfolder, oldprogram = names
+
+    if not authorize_user(user):
+        return flask.make_response("Unauthorized", 401)
+
     app.logger.info("user=%s folder=%s program=%s option=%s oldfolder=%s oldprogram=%s" % (user, folder, program, option, oldfolder, oldprogram))
 
     db_folder = db.folder(user, folder)
