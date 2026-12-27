@@ -5,6 +5,7 @@
 #
 #   ./do_build.sh
 #   RUNNER_URL=https://.../untrusted/run.html ./do_build.sh    # and use another runner
+#   WASM_URL=https://.../index.html ./do_build.sh              # the same, for wasm programs
 set -e
 
 PROJECT=glowscript
@@ -27,7 +28,9 @@ gcloud builds submit --project "$PROJECT" --tag "$IMAGE" .
 
 set -- run deploy "$SERVICE" --project "$PROJECT" --region "$REGION" --image "$IMAGE" \
     --no-traffic --tag candidate
-[ -n "$RUNNER_URL" ] && set -- "$@" --update-env-vars "PUBLIC_RUNNER_GUEST_URL=$RUNNER_URL"
+VARS=${RUNNER_URL:+PUBLIC_RUNNER_GUEST_URL=$RUNNER_URL}
+VARS=$VARS${WASM_URL:+${VARS:+,}PUBLIC_WASM_GUEST_URL=$WASM_URL}
+[ -n "$VARS" ] && set -- "$@" --update-env-vars "$VARS"
 gcloud "$@"
 
 cat <<MSG

@@ -63,6 +63,19 @@ def test_runner_can_be_changed_with_the_same_deploy(build):
     assert f'--update-env-vars PUBLIC_RUNNER_GUEST_URL={url}' in deploy_call(calls)
 
 
+def test_wasm_runner_can_be_changed_too(build):
+    url = 'https://storage.googleapis.com/wmvprunner/v9/index.html'
+    _, calls = build(WASM_URL=url)
+    assert deploy_call(calls).endswith(f'--update-env-vars PUBLIC_WASM_GUEST_URL={url}')
+
+
+def test_both_runners_can_be_changed_at_once(build):
+    _, calls = build(RUNNER_URL='https://r.example/run.html', WASM_URL='https://w.example/index.html')
+    assert deploy_call(calls).endswith(
+        '--update-env-vars PUBLIC_RUNNER_GUEST_URL=https://r.example/run.html,'
+        'PUBLIC_WASM_GUEST_URL=https://w.example/index.html')
+
+
 def test_runner_is_left_alone_by_default(build):
     _, calls = build()
     assert 'env-vars' not in deploy_call(calls)
