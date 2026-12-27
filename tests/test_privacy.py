@@ -14,6 +14,12 @@ def test_privacy_page_describes_this_site(client):
     assert 'App Engine' not in text  # this site runs on Cloud Run
 
 
+def test_policy_names_everyone_who_delivers_files(client):
+    text = page(client, '/privacy')
+    for name in ('Google', 'Cloudflare', 'jsDelivr'):  # the last one: Python for wasm programs
+        assert name in text
+
+
 def test_home_page_links_to_the_policy(client):
     assert 'href="/privacy"' in page(client, '/')
 
